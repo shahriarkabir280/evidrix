@@ -51,6 +51,7 @@ const ICONS = {
   copy: [["rect", { x: 9, y: 9, width: 13, height: 13, rx: 2 }], ["path", { d: "M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" }]],
   check: [["path", { d: "M20 6 9 17l-5-5" }]],
   book: [["path", { d: "M4 19.5A2.5 2.5 0 0 1 6.5 17H20" }], ["path", { d: "M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" }]],
+  download: [["path", { d: "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" }], ["path", { d: "m7 10 5 5 5-5" }], ["path", { d: "M12 15V3" }]],
   search: [["circle", { cx: 11, cy: 11, r: 7 }], ["path", { d: "m20 20-3.5-3.5" }]],
 };
 
@@ -309,6 +310,33 @@ async function loadHistory() {
   }
 }
 
+function setConversation(id) {
+  state.conversationId = id;
+  $("export-report").hidden = !id;
+}
+
+// The report needs the API key header, so it is fetched and saved rather than linked to.
+async function exportReport() {
+  const button = $("export-report");
+  button.disabled = true;
+  try {
+    const response = await fetch(`/conversations/${state.conversationId}/report.pdf`, {
+      headers: { Authorization: `Bearer ${state.apiKey}` },
+    });
+    if (!response.ok) {
+      throw new ApiError(response.status, await response.json().catch(() => null), response.headers);
+    }
+    const name = response.headers.get("Content-Disposition")?.match(/filename="([^"]+)"/)?.[1];
+    const url = URL.createObjectURL(await response.blob());
+    el("a", { attrs: { href: url, download: name ?? "evidrix-report.pdf" } }).click();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  } catch (error) {
+    alert(`Export failed: ${describeError(error)}`);
+  } finally {
+    button.disabled = false;
+  }
+}
+
 async function showConversation(conversationId, button) {
   document.querySelectorAll(".history button.active").forEach((b) => b.classList.remove("active"));
   button?.classList.add("active");
@@ -316,7 +344,7 @@ async function showConversation(conversationId, button) {
   closeSources();
   $("thread").replaceChildren();
   setEmpty(false);
-  state.conversationId = conversationId;
+  setConversation(conversationId);
   try {
     const { data } = await api(`/chats?limit=100&conversation_id=${conversationId}`);
     const traces = await Promise.all(
@@ -343,7 +371,7 @@ async function showConversation(conversationId, button) {
 // --- Thread --------------------------------------------------------------------------------
 
 function newChat() {
-  state.conversationId = null;
+  setConversation(null);
   state.scope.clear();
   renderChips();
   closeSources();
@@ -496,7 +524,7 @@ async function ask(question) {
     try {
       const { data } = await api("/chat", { method: "POST", json: body });
       stop();
-      state.conversationId = data.conversation_id;
+      setConversation(data.conversation_id);
       showAnswer(content, data);
       loadHistory().catch(() => {});
       return;
@@ -629,6 +657,7 @@ function wire() {
     $("library-dialog").close();
     $("upload").click();
   });
+  $("export-report").addEventListener("click", exportReport);
   $("settings").addEventListener("click", async () => {
     storeKey("");
     await askForKey();
