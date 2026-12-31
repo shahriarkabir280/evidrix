@@ -9,7 +9,7 @@ the measurements are from `evals/injection.py` and the dev benchmarks.
 |---|---|---|
 | A user's documents and chunks | Only their owner can read them | `WHERE owner_id = …` in the SQL of every query a request can reach (`app/db/repositories`), checked by a policy test |
 | API access | A valid, unrevoked key | `get_current_user_id`: sha256 lookup, same `401` for every failure ([ADR-0004](adr/0004-api-key-storage.md)) |
-| Model and worker capacity | 20 chats, 60 retrievals, 10 uploads per user per minute | Fixed-window counters in Redis; fails open if Redis is down |
+| Model and worker capacity | 20 chats, 60 retrievals, 10 uploads, 10 PDF reports per user per minute | Fixed-window counters in Redis; fails open if Redis is down |
 | Logs | No keys, questions, answers or document text | Questions logged as length + hash; tested with a canary |
 
 Authorization is never delegated to the model. The prompt only ever contains the caller's own

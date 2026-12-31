@@ -98,6 +98,7 @@ svg { width: 20px; height: 20px; flex: none; }
 /* Top bar */
 .topbar { display: flex; align-items: center; gap: 6px; height: 52px; padding: 0 10px; flex: none; }
 .topbar .title { font-size: 17px; font-weight: 600; padding: 0 6px; }
+#export-report { margin-left: auto; }
 .app:not(.sidebar-closed) #open-sidebar { display: none; }
 .mobile-only { display: none; }
 .mode { font-size: 12px; color: var(--warn); border: 1px solid var(--line); padding: 1px 9px; border-radius: 999px; }
@@ -260,6 +261,8 @@ svg { width: 20px; height: 20px; flex: none; }
   .scrim { display: block; position: fixed; inset: 0; z-index: 25; background: rgb(0 0 0 / 0.35); }
   .app:not(.sidebar-closed) #open-sidebar { display: inline-flex; }
   .mobile-only { display: inline-flex; margin-left: auto; order: 3; }
+  #export-report { order: 2; }
+  .topbar:has(#export-report:not([hidden])) .mobile-only { margin-left: 0; }
   .sources { position: fixed; inset: 0; width: auto; z-index: 40; border: none; }
   .msg.user .bubble { max-width: 85%; }
   .greeting { font-size: 24px; }
