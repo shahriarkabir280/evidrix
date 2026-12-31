@@ -387,3 +387,19 @@ It found the right title for all 13 PDFs tried (8 corpus papers, 4 Python docs, 
   the API and the page, while the index, the reranker and the prompt keep the title the
   benchmarks were measured with. After the change the four runs matched the baseline exactly.
 - `python -m app.cli retitle` fills in display titles for PDFs ingested earlier.
+
+## PDF reports (2026-12-31)
+
+**Built**
+- `GET /conversations/{id}/report.pdf` and a download button in the page: every question of a
+  conversation with its answer, the cited passages, sections and pages. It is drawn from what
+  `/chat` stored, so it needs no model call and still works after a document is deleted.
+- Abstentions and failed questions are in the report too, and one with more than 100 questions
+  says how many it left out.
+
+**Decisions**
+- fpdf2 rather than an HTML-to-PDF tool: no system libraries in the image, and document text is
+  only ever drawn as text, so nothing in it can become markup or a link.
+- The DejaVu fonts are bundled (1.8 MB), because the built-in PDF fonts stop at Latin-1 and papers
+  use Greek letters, arrows and math symbols. Characters the fonts lack are replaced, and the
+  report says so.

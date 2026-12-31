@@ -19,7 +19,7 @@ through Ollama) or with any OpenAI-compatible hosted model.
 
 **At a glance:** reranking lifts MRR@5 by **+0.193** over dense retrieval on a held-out split ·
 answers **0.857** correct and **1.000** faithful to their sources · **all** unanswerable test
-questions declined · **469** automated tests at 92% coverage · a ChatGPT-style web page with
+questions declined · **488** automated tests at 93% coverage · a ChatGPT-style web page with
 follow-up questions.
 
 <p align="center">
@@ -44,9 +44,10 @@ follow-up questions.
 9. [Operations](#operations)
 10. [Deployment](#deployment)
 11. [Development](#development)
-12. [Documentation](#documentation)
-13. [Limitations](#limitations)
-14. [License](#license)
+12. [Program concepts](#program-concepts)
+13. [Documentation](#documentation)
+14. [Limitations](#limitations)
+15. [License](#license)
 
 ## Highlights
 
@@ -70,9 +71,11 @@ follow-up questions.
 - **Observable.** Every answer is stored with the retrieved passages and their scores, tokens,
   cost and time per stage; logs are JSON lines that carry one request ID from the API into the
   worker.
+- **Shareable evidence.** A conversation exports as a PDF report: each question, its answer and the
+  passages it cites, with sections and page numbers.
 - **Local or hosted models.** The answer model is any OpenAI-compatible endpoint: a local model
   through Ollama by default, or a hosted one such as a free model on OpenRouter, set in `.env`.
-- **Tested.** 469 Python tests (unit and integration against real Postgres, 92% coverage) and
+- **Tested.** 488 Python tests (unit and integration against real Postgres, 93% coverage) and
   rendering tests for the web page in CI, plus tests against the real local models.
 
 ## Tech stack
@@ -84,6 +87,7 @@ follow-up questions.
 | Retrieval | sentence-transformers: `bge-small-en-v1.5` embeddings, `ms-marco-MiniLM-L-6-v2` cross-encoder; Reciprocal Rank Fusion |
 | Generation | Ollama (`qwen3-vl:8b`) or any OpenAI-compatible API, JSON output with citation validation |
 | Background work | Redis, RQ, retries with backoff, job recovery |
+| Reporting | PDF export with fpdf2 |
 | Web page | HTML, CSS and JavaScript modules, no framework or build step, strict Content-Security-Policy |
 | Evaluation | Labeled benchmarks, LLM judge (`gemma3:12b`), bootstrap confidence intervals, ablations |
 | Operations | Docker (multi-stage, uv), GitHub Actions CI, structlog JSON logs, pytest, Node test runner |
@@ -224,6 +228,8 @@ uv run python -m app.cli create-key --email dev@evidrix.local   # the owner of t
   its document and section; the panel also lists the other passages that were searched.
 - **Follow up.** The conversation continues where it left off, and a follow-up shows what it was
   searched as. History is grouped by day, as in ChatGPT.
+- **Export as PDF.** The download button saves the conversation as a report with every answer, the
+  passages it cites and their pages, so the evidence can be shared outside the app.
 - **Honest answers.** A question the documents don't answer says so instead of guessing.
 
 <p align="center">
@@ -247,6 +253,7 @@ needs `Authorization: Bearer evx_…`.
 | `POST` | `/chat` | An answer with citations, the retrieved passages, timings, tokens and cost; send `conversation_id` to follow up |
 | `POST` | `/retrieve` | Retrieval only, with each stage's ranks and scores |
 | `GET` | `/chats`, `/chats/{id}` | Your history; one exchange with its full retrieval trace |
+| `GET` | `/conversations/{id}/report.pdf` | The conversation as a PDF: questions, answers and the cited passages |
 | `GET` | `/health`, `/ready` | Liveness; readiness of the database and Redis |
 
 ```bash
@@ -338,7 +345,7 @@ Design decisions are recorded as architecture decision records (ADRs):
 - **Access control.** API keys (`evx_` + 32 random bytes) stored as sha256 and created with the
   CLI; a missing, unknown or revoked key gets `401`, and another user's resource is a `404`. A
   test fails if a repository function that reads user data has no owner filter.
-- **Rate limits.** Per user and route (`/chat` 20, `/retrieve` 60, uploads 10 per minute), `429`
+- **Rate limits.** Per user and route (`/chat` 20, `/retrieve` 60, uploads 10, PDF reports 10 per minute), `429`
   with `Retry-After`; if Redis is down the limiter lets requests through rather than taking
   reads down with it.
 - **Ingestion.** Transient errors are retried after 10 s, 1 min and 5 min; permanent ones fail at
@@ -396,7 +403,7 @@ Settings come from environment variables (see `.env.example`).
 | `EMBEDDING_MODEL` / `EMBEDDING_DEVICE` | `BAAI/bge-small-en-v1.5` / `auto` | `auto` picks CUDA, then Apple MPS, then CPU |
 | `RETRIEVAL_PRESET` | `hybrid_rerank` | A file in `configs/retrieval/` |
 | `ANSWER_PROMPT_VERSION` | `answer_v2` | A prompt in `app/rag/prompts/` |
-| `RATE_LIMIT_CHAT_PER_MINUTE` | `20` | Also `…_RETRIEVE_…` (60) and `…_UPLOAD_…` (10) |
+| `RATE_LIMIT_CHAT_PER_MINUTE` | `20` | Also `…_RETRIEVE_…` (60), `…_UPLOAD_…` (10) and `…_REPORT_…` (10) |
 | `INGESTION_MODE` | `rq` | `inline`: run jobs in the API process (single instance) |
 | `BLOB_BACKEND` | `local` | `postgres`: keep uploads in the database |
 | `CHAT_ENABLED` | `true` | `false`: retrieval-only deployment |
@@ -415,6 +422,7 @@ app/
                 follow-up rewriting, prompts
   services/     ingestion and answering pipelines
   db/           SQLAlchemy models and repositories (all SQL lives here)
+  reports/      the PDF export of a conversation (and its fonts)
   storage/      blob stores: local files or Postgres
   worker/       RQ queue, job functions, inline ingestion
   ui/           the web page (HTML, CSS and JavaScript modules, no build step)
@@ -428,6 +436,23 @@ docs/           report, performance, security, deployment, ADRs, devlog, plan
 ```
 
 </details>
+
+## Program concepts
+
+Evidrix is my capstone for the FlyRank internship. Where each concept from the program lives:
+
+| Concept | In Evidrix | Code |
+|---|---|---|
+| API endpoints | Documents, jobs, chat, retrieval, history and reports | [`app/api/routes/`](app/api/routes) |
+| Database | Postgres with pgvector, SQLAlchemy models, Alembic migrations | [`app/db/`](app/db), [`migrations/`](migrations/versions) |
+| Authentication | Hashed, revocable API keys; every query filtered by owner | [`app/core/security.py`](app/core/security.py), [`app/api/deps.py`](app/api/deps.py) |
+| Background jobs | Redis queue and worker, retries with backoff, crash recovery | [`app/worker/`](app/worker), [`app/services/ingestion.py`](app/services/ingestion.py) |
+| LLM integration | Structured output, citation validation, follow-up rewriting | [`app/rag/llm.py`](app/rag/llm.py), [`app/rag/generation.py`](app/rag/generation.py) |
+| Reporting (PDF) | A conversation exported with its evidence | [`app/reports/pdf.py`](app/reports/pdf.py), [`app/api/routes/reports.py`](app/api/routes/reports.py) |
+| RAG (extra) | Hybrid search, reranking, measured on a labeled benchmark | [`app/rag/retrieval.py`](app/rag/retrieval.py), [`evals/`](evals) |
+
+Caching was considered and left out, because a cached answer can outlive the documents it came
+from ([ADR-0005](docs/adr/0005-no-caching-yet.md)).
 
 ## Documentation
 
@@ -450,6 +475,8 @@ docs/           report, performance, security, deployment, ADRs, devlog, plan
 - **Multi-hop questions** that need two documents are the largest failure category.
 - **Measured with one model.** The results are for the local `qwen3-vl:8b`, which generates one
   answer at a time; hosted models work through the same settings but have not been benchmarked.
+- **PDF reports** cover Latin, Greek and Cyrillic text and common symbols; characters their fonts
+  lack, such as Bengali or Chinese, are replaced and the report says so.
 - **Keyword ranking** uses Postgres `ts_rank_cd`, not BM25.
 
 ## License
@@ -458,3 +485,4 @@ docs/           report, performance, security, deployment, ADRs, devlog, plan
 MIT-licensed, the Python documentation is under the PSF License, and the eight papers are
 CC BY or CC BY-SA (each recorded in `evals/corpus/manifest.json`).
 `tests/fixtures/glued-words-cid-fonts.pdf` is one page from the Python documentation (PSF-2.0).
+The PDF reports embed the DejaVu fonts, under [their own free license](app/reports/fonts/LICENSE).
