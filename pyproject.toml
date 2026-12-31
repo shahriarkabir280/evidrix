@@ -6,6 +6,7 @@ requires-python = ">=3.12"
 dependencies = [
     "alembic>=1.20.0",
     "fastapi>=0.143.0",
+    "fpdf2>=2.8.9",
     "openai>=3.28.0",
     "pdfminer-six>=20260107",
     "pgvector>=0.5.1",
@@ -25,7 +26,6 @@ dependencies = [
 [dependency-groups]
 dev = [
     "fakeredis>=2.39.0",
-    "fpdf2>=2.8.9",
     "httpx2>=2.13.1",
     "pytest>=9.1.1",
     "pytest-cov>=7.1.0",

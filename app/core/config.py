@@ -35,6 +35,7 @@ class Settings(BaseSettings):
     rate_limit_chat_per_minute: int = 20
     rate_limit_retrieve_per_minute: int = 60
     rate_limit_upload_per_minute: int = 10
+    rate_limit_report_per_minute: int = 10
     # A job running longer than this is killed by RQ (plan: Part 5, step 7).
     ingestion_job_timeout_seconds: int = 600
     # 1 attempt + 3 retries for transient errors, waiting 10 s, 1 min, 5 min between them.

@@ -27,7 +27,7 @@ from app.api.deps import CurrentUserId, SettingsDep, get_redis
 
 logger = structlog.get_logger(__name__)
 
-Route = Literal["chat", "retrieve", "upload"]
+Route = Literal["chat", "retrieve", "upload", "report"]
 WINDOW_SECONDS = 60
 
 
